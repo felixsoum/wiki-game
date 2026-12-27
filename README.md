@@ -2,7 +2,7 @@
 
 Race from one Wikipedia page to another, using only the links on the page.
 
-**Play: https://felixsoum.github.io/wiki-game/**
+**Play: https://felixsoum.com/wiki-game/**
 
 1. One player creates a room and sends the invite link.
 2. The host picks a theme, a length and how long the others may continue after the first finish.

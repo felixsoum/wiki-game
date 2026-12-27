@@ -47,10 +47,10 @@ async function player(browser, w, h) {
 const step = s => console.log('ok', s);
 try {
   const ann = await player(browsers[0], 1200, 800), bo = await player(browsers[1], 390, 800);
-  await ann.goto(base); await ann.type('#name', 'Ann'); await ann.shot('home'); await ann.click('#enter');
+  await ann.goto(base); await ann.waitForSelector('#home:not([hidden])'); await ann.type('#name', 'Ann'); await ann.shot('home'); await ann.click('#enter');
   await ann.sees('#ready', 'Practice alone');
   const link = await ann.$eval('#link', e => e.value);
-  await bo.goto(link); await bo.type('#name', '<b>Bo'); await bo.click('#enter');
+  await bo.goto(link); await bo.waitForSelector('#home:not([hidden])'); await bo.type('#name', '<b>Bo'); await bo.click('#enter');
   await ann.sees('#lobbyPlayers', '<b>Bo'); await bo.sees('#lobbyPlayers', 'Ann'); await bo.shot('lobby-phone'); await ann.shot('lobby');
   assert(await bo.$eval('#settings', e => e.disabled)); step('join, guest cannot change settings');
 
