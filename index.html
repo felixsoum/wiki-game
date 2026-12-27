@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki Hop</title>
+<meta name="description" content="Race a friend from one Wikipedia page to another, using only the links.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 24Q10 4 16 16T28 8' fill='none' stroke='%23c2410c' stroke-width='4' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="net" role="status" hidden></p>
+
+<main id="home" class="card" hidden>
+  <h1>Wiki Hop</h1>
+  <p>Race from one Wikipedia page to another, using only the links on the page.</p>
+  <form id="homeForm">
+    <label>Your name <input id="name" maxlength="20" required autocomplete="nickname"></label>
+    <button id="enter" class="primary">Create a room</button>
+  </form>
+  <form id="joinForm">
+    <label>Or join with a room code <input id="code" maxlength="8" autocapitalize="off" autocomplete="off" required></label>
+    <button>Join</button>
+  </form>
+</main>
+
+<main id="lobby" class="card" hidden>
+  <h1>Room <span id="roomCode"></span></h1>
+  <p class="invite"><input id="link" readonly aria-label="Invite link"><button id="copy">Copy invite link</button></p>
+  <h2>Players</h2>
+  <ul id="lobbyPlayers" class="players"></ul>
+  <h2>Next challenge</h2>
+  <fieldset id="settings">
+    <label>Theme <select id="theme"></select></label>
+    <label>Shortest route <select id="hops"></select></label>
+    <label>After the first finish <select id="grace">
+      <option value="60">1 more minute</option><option value="180">3 more minutes</option>
+      <option value="300">5 more minutes</option><option value="0">No limit</option></select></label>
+    <label class="check"><input type="checkbox" id="show"> Show which page the others are on</label>
+  </fieldset>
+  <p id="pool" class="muted"></p>
+  <button id="ready" class="primary"></button>
+</main>
+
+<main id="countdown" class="card center" hidden>
+  <p>Start</p><h2 id="cdStart"></h2>
+  <p>Destination</p><h1 id="cdEnd"></h1><p id="cdAbout" class="muted"></p>
+  <p id="cdNum" aria-live="polite"></p>
+</main>
+
+<section id="play" hidden>
+  <header id="bar">
+    <div class="goal"><span class="muted">Get to</span> <strong id="goal"></strong> <span id="about" class="muted"></span></div>
+    <div class="stats"><span id="timer">0:00</span><span id="count"></span>
+      <button id="back">Back (+1 hop)</button><button id="giveup">Give up</button><button id="endRound" hidden>End round</button></div>
+    <ul id="rivals"></ul>
+    <p id="notice" role="status"></p>
+  </header>
+  <article id="article"><h1 id="title"></h1><div id="body"></div>
+    <footer class="muted">Text from <a id="source" target="_blank" rel="noopener">Wikipedia</a>, CC BY-SA 4.0</footer></article>
+</section>
+
+<main id="results" class="card" hidden>
+  <h1 id="resTitle"></h1>
+  <p id="resChallenge"></p>
+  <ol id="resPlayers"></ol>
+  <p id="resBest" class="muted"></p>
+  <button id="next" class="primary">Next round</button>
+  <p id="waitHost" class="muted">Waiting for the host to start the next round.</p>
+</main>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

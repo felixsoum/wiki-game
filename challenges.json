@@ -1,0 +1,5 @@
+[
+  {"id":"cheeseburger--cheese","theme":"Food","start":"Cheeseburger","end":"Cheese","about":"","hops":1,"route":["Cheeseburger","Cheese"]},
+  {"id":"spaghetti--tomato","theme":"Food","start":"Spaghetti","end":"Tomato","about":"","hops":2,"route":["Spaghetti","Pasta","Tomato"]},
+  {"id":"ketchup--french-fries","theme":"Food","start":"Ketchup","end":"French fries","about":"","hops":2,"route":["Ketchup","United States","French fries"]}
+]
