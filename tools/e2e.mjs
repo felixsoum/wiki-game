@@ -17,7 +17,10 @@ const pages = {
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname.slice(1) || 'index.html';
   const body = path === 'challenges.json'
-    ? JSON.stringify([{ id: 'a', theme: 'T', start: 'A', end: 'End', about: 'the last page', hops: 2, route: ['A', 'B', 'End'] }])
+    ? JSON.stringify([
+      { id: 'c', theme: 'T', start: '2001: A Space Odyssey', end: 'End', about: '', hops: 1, route: ['2001: A Space Odyssey', 'End'] },
+      { id: 'b', theme: 'T', start: 'B', end: 'End', about: '', hops: 3, route: ['B', 'End'] },
+      { id: 'a', theme: 'T', start: 'A', end: 'End', about: 'the last page', hops: 2, route: ['A', 'B', 'End'] }])
     : await readFile(new URL(path, root)).catch(() => null);
   res.writeHead(body ? 200 : 404, { 'content-type': types[path.split('.').pop()] || 'text/plain' }).end(body);
 }).listen(0);
@@ -50,7 +53,7 @@ try {
   await ann.goto(base); await ann.waitForSelector('#home:not([hidden])'); await ann.type('#name', 'Ann'); await ann.shot('home'); await ann.click('#enter');
   await ann.sees('#ready', 'Practice alone');
   const link = await ann.$eval('#link', e => e.value);
-  await bo.goto(link); await bo.waitForSelector('#home:not([hidden])'); await bo.type('#name', '<b>Bo'); await bo.click('#enter');
+  await bo.goto(link); await bo.waitForSelector('#home:not([hidden])'); await bo.evaluate(() => localStorage.setItem('played', '["c"]')); await bo.type('#name', '<b>Bo'); await bo.click('#enter');
   await ann.sees('#lobbyPlayers', '<b>Bo'); await bo.sees('#lobbyPlayers', 'Ann'); await bo.shot('lobby-phone'); await ann.shot('lobby');
   assert(await bo.$eval('#settings', e => e.disabled)); step('join, guest cannot change settings');
 
@@ -77,9 +80,11 @@ try {
   await bo.sees('#resPlayers', 'A → 2001: A Space Odyssey → A → B → End'); await ann.shot('results'); step('results on both');
   await ann.click('#next'); await bo.sees('#lobbyPlayers', '1 won'); await ann.sees('#lobbyPlayers', 'not ready');
 
-  await Promise.all([ann.click('#ready'), bo.click('#ready')]); await bo.sees('#title', 'A'); await bo.sees('#count', '0 hops');
+  await Promise.all([ann.click('#ready'), bo.click('#ready')]); await bo.sees('#title', 'B'); await bo.sees('#count', '0 hops'); step('new pair each round, also skipping what only the guest has played');
   for (const p of [ann, bo]) p.on('dialog', d => d.accept());
   await bo.click('#giveup'); await ann.sees('#rivals', 'gave up'); await ann.click('#giveup'); await bo.sees('#resTitle', 'Nobody'); step('second round, give up');
+  await ann.click('#next'); await bo.sees('#pool', 'You have played all of these'); await Promise.all([ann.click('#ready'), bo.click('#ready')]);
+  await bo.sees('#cdStart', 'A'); step('repeats only when nothing is left, oldest first');
   assert.deepEqual(errors, []); console.log('ALL PASSED');
 } catch (e) { console.log('FAILED', e.message, errors); process.exitCode = 1; }
 await Promise.all(browsers.map(b => b.close())); server.close();

@@ -12,6 +12,7 @@ const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Ma
 const hops = p => Math.max(0, p.path.length - 1);
 const plural = n => `${n} hop${n === 1 ? '' : 's'}`;
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const key = id => String(id).replace(/-+/g, '-');
 const finished = p => p.ms != null || p.gaveUp;
 
 const challenges = await (await fetch('challenges.json', { cache: 'no-cache' })).json();
@@ -43,7 +44,7 @@ function host() {
   p.on('open', () => netMessage(''));
   p.on('connection', conn => {
     conns.set(conn, { pid: null, seen: Date.now() });
-    conn.on('data', msg => { if (msg && msg.pid) { conns.set(conn, { pid: String(msg.pid), seen: Date.now() }); merge(msg); } });
+    conn.on('data', msg => { if (msg && Array.isArray(msg.played)) { guestPlayed.set(String(msg.pid), msg.played.slice(0, 5000).map(key)); changed(); } else if (msg && msg.pid) { conns.set(conn, { pid: String(msg.pid), seen: Date.now() }); merge(msg); } });
     conn.on('close', () => { conns.delete(conn); changed(); });
     conn.on('open', () => conn.send(snapshot()));
   });
@@ -61,7 +62,7 @@ function join() {
   p.on('open', () => {
     if (hostConn && hostConn.open && hostConn.provider === p) return;
     const conn = hostConn = p.connect(PREFIX + room, { reliable: true });
-    conn.on('open', sync);
+    conn.on('open', () => { conn.send({ pid: me.pid, played: myPlayed() }); sync(); });
     conn.on('data', msg => { if (conn !== hostConn) return; lastHeard = Date.now(); netMessage(''); receive(msg); });
   });
   p.on('error', err => {
@@ -104,17 +105,31 @@ function merge(m) {
   changed();
 }
 
-// hops: a fixed length, 0 for any, or -1 to get harder each round.
+// Pairs anyone in the room has played before, in this room or an earlier one.
+const myPlayed = () => (store.get(localStorage, 'played') || []).map(key);
+const guestPlayed = new Map(); // host only: player -> pairs they have played
+function wasPlayed() {
+  const all = new Set([...myPlayed(), ...[...guestPlayed.values()].flat()]);
+  return c => all.has(key(c.id));
+}
+
+// The challenges the next round may pick from. Repeats only when nothing new is left.
+// state.hops: a fixed length, 0 for any, or -1 to get harder each round.
 const RAMP = [1, 1, 2, 2, 2, 3, 3, 3, 4];
 function pool() {
-  const themed = challenges.filter(c => !state.theme || c.theme === state.theme);
-  if (!state.hops) return themed;
-  let want = state.hops;
-  if (want < 0) {
+  const played = wasPlayed();
+  const match = challenges.filter(c => (!state.theme || c.theme === state.theme) && (state.hops <= 0 || c.hops === state.hops));
+  const fresh = match.filter(c => !played(c));
+  let options = fresh;
+  if (!fresh.length) {
+    const mine = myPlayed(), age = c => mine.indexOf(key(c.id));
+    options = match.sort((a, b) => age(a) - age(b)).slice(0, 1); // longest ago
+  } else if (state.hops < 0) {
     const goal = RAMP[Math.min(state.round, RAMP.length - 1)];
-    want = themed.map(c => c.hops).sort((a, b) => Math.abs(a - goal) - Math.abs(b - goal))[0];
+    const level = fresh.map(c => c.hops).sort((a, b) => Math.abs(a - goal) - Math.abs(b - goal) || b - a)[0];
+    options = fresh.filter(c => c.hops === level);
   }
-  return themed.filter(c => c.hops === want);
+  return { options, fresh: fresh.length, total: match.length };
 }
 
 let lastSent = '', lastSentAt = 0;
@@ -127,7 +142,8 @@ function changed() {
     if (!p.online && state.phase === 'lobby') p.ready = false;
   }
   const online = Object.values(state.players).filter(p => p.online);
-  if (state.phase === 'lobby' && online.length && online.every(p => p.ready) && pool().length) startRound();
+  if (state.phase === 'lobby') { const { fresh, total } = pool(); Object.assign(state, { fresh, total }); }
+  if (state.phase === 'lobby' && online.length && online.every(p => p.ready) && state.total) startRound();
   if (state.phase === 'play') {
     const now = Date.now() - state.startAt, all = Object.values(state.players);
     const times = all.filter(p => p.ms != null).map(p => p.ms);
@@ -144,11 +160,8 @@ function changed() {
 }
 
 function startRound() {
-  const played = store.get(localStorage, 'played') || [];
-  const options = pool(), fresh = options.filter(c => !played.includes(c.id));
-  const from = fresh.length ? fresh : options;
-  const pick = from[Math.floor(Math.random() * from.length)];
-  store.set(localStorage, 'played', [...played.filter(id => id !== pick.id), pick.id]);
+  const { options } = pool();
+  const pick = options[Math.floor(Math.random() * options.length)];
   for (const [id, p] of Object.entries(state.players)) {
     if (p.online) Object.assign(p, { path: [], ms: null, gaveUp: false, ready: false });
     else delete state.players[id];
@@ -172,6 +185,8 @@ function receive(s) {
   if (s.phase === 'play' && me.round !== s.round) {
     Object.assign(me, { round: s.round, ready: false, path: [], ms: null, gaveUp: false });
     shownTitle = null;
+    const id = key(s.challenge.id);
+    store.set(localStorage, 'played', [...myPlayed().filter(x => x !== id), id]);
     sync();
   } else if (s.phase === 'lobby' && me.round !== s.round) {
     Object.assign(me, { round: s.round, ready: false });
@@ -290,8 +305,10 @@ function render() {
     $('settings').disabled = !isHost;
     for (const key of ['theme', 'hops', 'grace']) if ($(key).value !== String(state[key])) $(key).value = state[key];
     $('show').checked = state.show;
-    const n = pool().length;
-    $('pool').textContent = n ? `${n} challenge${n === 1 ? ' matches' : 's match'}. The pages stay secret until everyone is ready.` : 'No challenge matches. Pick another theme or length.';
+    const n = state.total, fresh = state.fresh;
+    $('pool').textContent = !n ? 'No challenge matches. Pick another theme or length.'
+      : fresh ? `${fresh} new challenge${fresh === 1 ? '' : 's'} left here. The pages stay secret until everyone is ready.`
+      : 'You have played all of these. The next one is the one you played longest ago.';
     const alone = players.filter(([, p]) => p.online).length < 2;
     $('ready').disabled = !n;
     $('ready').textContent = me.ready ? 'Not ready after all' : alone ? 'Practice alone' : 'I’m ready';
