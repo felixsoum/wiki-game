@@ -74,7 +74,7 @@ function route(start, end, max = 4) {
     const next = [];
     for (const a of edge) for (const l of cache.links[a] || []) {
       const b = real(l);
-      if (from.has(b) || (boring(b) && b !== end)) continue;
+      if (from.has(b) || (boring(b) && b !== end)) continue; // never route through lists or years
       from.set(b, a);
       if (b === end) { const r = []; for (let t = b; t; t = from.get(t)) r.unshift(t); return r; }
       next.push(b);
@@ -87,29 +87,38 @@ function route(start, end, max = 4) {
 const HUBS = 'Italy|France|Japan|China|India|United States|United Kingdom|Germany|Spain|Greece|Egypt|Russia|Mexico|Brazil|Canada|Australia|Europe|Asia|Africa|Ancient Rome|Ancient Greece|Roman Empire|Middle Ages|Renaissance|World War II|Cold War|Human|Animal|Plant|Mammal|Bird|Fish|Dog|Cat|Horse|Food|Milk|Water|Sugar|Bread|Rice|Meat|Fruit|Vegetable|Tea|Coffee|Wine|Beer|Earth|Moon|Sun|Solar System|Planet|Star|Physics|Chemistry|Biology|Mathematics|Medicine|Computer|Internet|Film|Music|Painting|Theatre|Literature|Book|Religion|Christianity|Islam|Greek mythology|Paris|London|New York City|Rome|Ship|Aircraft|Car|Train|War|King|Money|Clothing|House|Fire|Wood|Paper|Iron|Gold|Plastic|Toy|Game|Video game|Sport|Olympic Games|The Walt Disney Company|Nintendo|Comics|Folklore|Child|Sleep|Wind|Ocean|Island|Mountain|Desert'.split('|');
 const pairs = Object.entries(JSON.parse(readFileSync(here('candidates.json')))).flatMap(([theme, l]) => l.map(([start, end]) => ({ theme, start, end })));
 
+function write(max) {
+  const out = [];
+  for (const p of pairs) {
+    const r = route(p.start, p.end, max);
+    if (!r && max === 4) console.log('SKIP', p.start, '->', p.end);
+    if (!r || r.length < 2 || out.some(c => c.start === p.start && c.end === p.end)) continue;
+    if (max === 4) console.log(r.length - 1, r.join(' > '));
+    out.push({ id: `${p.start}--${p.end}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), theme: p.theme, start: p.start, end: p.end, about: cache.about[p.end] || '', hops: r.length - 1, route: r });
+  }
+  out.sort((a, b) => a.theme.localeCompare(b.theme) || a.hops - b.hops);
+  writeFileSync(here('../challenges.json'), '[\n' + out.map(c => '  ' + JSON.stringify(c)).join(',\n') + '\n]\n');
+  const count = {}; for (const c of out) count[c.hops] = (count[c.hops] || 0) + 1;
+  console.log('WROTE', out.length, 'challenges, by hops', count, requests, 'requests');
+  return out;
+}
+
 await load([...pairs.flatMap(p => [p.start, p.end]), ...HUBS]);
 for (const p of pairs) { p.start = real(p.start); p.end = real(p.end); }
-let open = pairs.filter(p => !route(p.start, p.end, 1));
+let open = pairs.filter(p => !route(p.start, p.end, 2)); // the rest needs no search
+console.log(`  ${open.length} pairs need backlinks`);
 let n = 0;
 for (const p of open) { p.back = await backlinks(p.end); if (++n % 10 === 0) { save(); console.log(`  backlinks ${n}/${open.length}`); } }
 save();
 // Every page that both follows the start and leads to the end.
 await load(open.flatMap(p => { const s = new Set(cache.links[p.start].map(real)); return p.back.filter(t => s.has(t) && !boring(t)).slice(0, 10); }));
 open = open.filter(p => !route(p.start, p.end, 2));
-console.log(`  ${open.length} pairs need 3 hops or more`);
+write(2); // these are final; longer ones follow
+open = open.filter(p => !route(p.start, p.end, 3));
+console.log(`  ${open.length} pairs still without a route`);
 await load(open.flatMap(p => [...mix(cache.links[p.start].filter(t => !boring(t)), 25), ...mix(p.back.filter(t => !boring(t)), 20)]));
 
-const out = [];
-for (const p of pairs) {
-  const r = route(p.start, p.end);
-  if (!r) { console.log('SKIP', p.start, '->', p.end); continue; }
-  console.log(r.length - 1, r.join(' > '));
-  out.push({ id: `${p.start}--${p.end}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'), theme: p.theme, start: p.start, end: p.end, about: cache.about[p.end] || '', hops: r.length - 1, route: r });
-}
-out.sort((a, b) => a.theme.localeCompare(b.theme) || a.hops - b.hops);
-writeFileSync(here('../challenges.json'), '[\n' + out.map(c => '  ' + JSON.stringify(c)).join(',\n') + '\n]\n');
-const count = {}; for (const c of out) count[c.hops] = (count[c.hops] || 0) + 1;
-console.log('WROTE', out.length, 'challenges, by hops', count, requests, 'requests');
+const out = write(4);
 
 // Spot check: are the links really clickable on the page as the game shows it?
 let bad = 0;

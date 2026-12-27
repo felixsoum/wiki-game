@@ -21,6 +21,7 @@ A static site without a build step. Articles come live from the Wikipedia API. P
 | `challenges.json` | The prepared challenges, written by the checker |
 | `tools/candidates.json` | Pairs to try, by theme: add new ones here |
 | `tools/check.mjs` | Finds a route for each pair and drops pairs without one |
+| `tools/explore.mjs` | Wanders from a random page to suggest new pairs |
 | `tools/e2e.mjs` | Two automated browsers play a match |
 
 ```

@@ -14,7 +14,7 @@ const plural = n => `${n} hop${n === 1 ? '' : 's'}`;
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 const finished = p => p.ms != null || p.gaveUp;
 
-const challenges = await (await fetch('challenges.json')).json();
+const challenges = await (await fetch('challenges.json', { cache: 'no-cache' })).json();
 let room = (new URLSearchParams(location.search).get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let state = null;       // the room, owned by the host and copied to everyone
 let isHost = false;
